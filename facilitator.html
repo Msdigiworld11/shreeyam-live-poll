@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Facilitator Dashboard — Live Poll | Shreeyam MDP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --navy:   #1B3A6B;
+  --mid:    #2E75B6;
+  --accent: #E07B39;
+  --green:  #2D7D46;
+  --red:    #C0392B;
+  --gold:   #D4A017;
+  --light:  #D6E4F0;
+  --bg:     #0F1B2D;
+  --card:   #162032;
+  --card2:  #1E2E45;
+  --border: rgba(255,255,255,0.08);
+  --text:   #E8EEF4;
+  --muted:  rgba(232,238,244,0.55);
+  --font:   'Segoe UI', system-ui, sans-serif;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+/* TOP NAV */
+.nav { background: var(--navy); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; border-bottom: 2px solid var(--accent); }
+.nav-left { display: flex; align-items: center; gap: 12px; }
+.nav-logo { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+.nav-logo span { color: var(--accent); }
+.nav-sub { font-size: 11px; color: var(--light); opacity: 0.7; }
+.nav-right { display: flex; align-items: center; gap: 12px; }
+.pill { background: rgba(255,255,255,0.1); border-radius: 20px; padding: 5px 14px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.pill.live { background: rgba(45,125,70,0.25); border: 1px solid rgba(45,125,70,0.5); color: #6ee7a0; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #4CAF50; animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.stat-pill { background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: 8px; padding: 4px 12px; font-size: 11px; text-align: center; }
+.stat-pill-num { font-size: 18px; font-weight: 700; color: var(--accent); line-height: 1; }
+.stat-pill-lbl { color: var(--muted); font-size: 10px; }
+
+/* MAIN GRID */
+.main { display: grid; grid-template-columns: 280px 1fr 300px; gap: 0; flex: 1; overflow: hidden; }
+
+/* QUESTION LIST */
+.q-panel { background: var(--card); border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+.q-panel-hdr { padding: 14px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.q-list { padding: 8px; flex: 1; }
+.q-item { padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 4px; transition: background 0.15s; border: 1px solid transparent; }
+.q-item:hover { background: rgba(255,255,255,0.05); }
+.q-item.active { background: rgba(46,117,182,0.2); border-color: rgba(46,117,182,0.4); }
+.q-item.launched { background: rgba(224,123,57,0.12); border-color: rgba(224,123,57,0.3); }
+.q-session { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; margin-bottom: 3px; }
+.q-text { font-size: 12px; color: var(--text); line-height: 1.4; }
+.q-type-badge { display: inline-block; margin-top: 5px; font-size: 9px; background: rgba(255,255,255,0.07); border-radius: 4px; padding: 2px 7px; color: var(--muted); }
+
+/* CENTER STAGE */
+.stage { display: flex; flex-direction: column; overflow: hidden; }
+.stage-top { padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.current-q-text { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.35; flex: 1; }
+.current-session { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.action-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.btn { padding: 9px 20px; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s, transform 0.1s; font-family: var(--font); }
+.btn:active { transform: scale(0.97); }
+.btn-launch { background: var(--green); color: #fff; }
+.btn-stop { background: var(--red); color: #fff; }
+.btn-clear { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border); }
+.btn:disabled { opacity: 0.3; cursor: default; }
+.btn-qr { background: var(--mid); color: #fff; }
+
+/* CHART AREA */
+.chart-area { flex: 1; padding: 16px 20px; overflow: hidden; position: relative; display: flex; flex-direction: column; gap: 14px; }
+.chart-wrap { flex: 1; position: relative; min-height: 0; }
+.no-q { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; opacity: 0.4; }
+.no-q-icon { font-size: 48px; margin-bottom: 12px; }
+.no-q-text { font-size: 15px; color: var(--muted); }
+
+/* STATS ROW */
+.stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; flex-shrink: 0; }
+.stat-card { background: var(--card2); border-radius: 10px; padding: 12px 14px; text-align: center; border: 1px solid var(--border); }
+.stat-num { font-size: 28px; font-weight: 800; line-height: 1; }
+.stat-lbl { font-size: 10px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* RESPONSE BARS */
+.resp-list { display: flex; flex-direction: column; gap: 8px; }
+.resp-row { display: flex; flex-direction: column; gap: 4px; }
+.resp-label-row { display: flex; justify-content: space-between; font-size: 12px; }
+.resp-label { color: var(--text); font-weight: 500; flex: 1; padding-right: 8px; }
+.resp-count { color: var(--accent); font-weight: 700; }
+.resp-pct { color: var(--muted); }
+.bar-track { background: rgba(255,255,255,0.07); border-radius: 4px; height: 8px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+
+/* WORDCLOUD area */
+.wordcloud-area { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px; overflow: hidden; }
+.wc-word { border-radius: 6px; padding: 4px 10px; font-weight: 700; white-space: nowrap; transition: all 0.5s ease; }
+
+/* RIGHT PANEL — QR + responses */
+.right-panel { background: var(--card); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.rp-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.rp-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 700; margin-bottom: 10px; }
+.qr-img { width: 100%; border-radius: 10px; background: #fff; padding: 6px; }
+.qr-url { font-size: 11px; color: var(--mid); text-align: center; margin-top: 6px; word-break: break-all; }
+.response-feed { flex: 1; overflow-y: auto; padding: 8px; }
+.feed-item { padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 12px; border-left: 3px solid var(--accent); background: rgba(255,255,255,0.04); animation: slideIn 0.3s ease; }
+@keyframes slideIn { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:translateX(0)} }
+.feed-time { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* CHART.js canvas override */
+canvas { max-height: 100% !important; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+
+/* QR MODAL */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 100; }
+.modal-bg.show { display: flex; }
+.modal { background: var(--card); border-radius: 16px; padding: 30px; text-align: center; max-width: 380px; width: 90%; border: 1px solid var(--border); }
+.modal h2 { font-size: 20px; margin-bottom: 6px; }
+.modal p { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+.modal-qr { width: 220px; height: 220px; border-radius: 12px; background: #fff; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.modal-qr img { width: 100%; height: 100%; object-fit: contain; }
+.modal-url { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 20px; }
+.modal-close { background: rgba(255,255,255,0.08); border: none; color: var(--text); padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: 14px; font-family: var(--font); }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-left">
+    <div>
+      <div class="nav-logo">Shreeyam <span>Live Poll</span></div>
+      <div class="nav-sub">MDP: AI for Workplace Productivity | TMIMS, Adipur</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="pill live" id="conn-status"><div class="live-dot"></div> Connecting...</div>
+    <div class="stat-pill"><div class="stat-pill-num" id="nav-participants">0</div><div class="stat-pill-lbl">Online</div></div>
+    <div class="stat-pill"><div class="stat-pill-num" id="nav-votes">0</div><div class="stat-pill-lbl">Votes</div></div>
+    <button class="btn btn-qr" onclick="showQR()">Show QR Code</button>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: Question list -->
+  <aside class="q-panel">
+    <div class="q-panel-hdr">Question Bank (15 questions)</div>
+    <div class="q-list" id="q-list"></div>
+  </aside>
+
+  <!-- CENTER: Stage -->
+  <main class="stage">
+    <div class="stage-top">
+      <div style="flex:1">
+        <div class="current-session" id="current-session">No question selected</div>
+        <div class="current-q-text" id="current-q-text">Select a question from the left panel to get started</div>
+      </div>
+      <div class="action-btns">
+        <button class="btn btn-launch" id="btn-launch" disabled onclick="launchQuestion()">Launch</button>
+        <button class="btn btn-stop"   id="btn-stop"   disabled onclick="stopQuestion()">Stop</button>
+        <button class="btn btn-clear"                          onclick="clearQuestion()">Clear</button>
+      </div>
+    </div>
+
+    <div class="chart-area" id="chart-area">
+      <div class="no-q" id="no-q">
+        <div class="no-q-icon">📊</div>
+        <div class="no-q-text">Launch a question to see live responses</div>
+      </div>
+
+      <div class="stats-row" id="stats-row" style="display:none">
+        <div class="stat-card"><div class="stat-num" id="s-total" style="color:var(--accent)">0</div><div class="stat-lbl">Total Votes</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-top" style="color:var(--green)">—</div><div class="stat-lbl">Leading Answer</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-pct" style="color:var(--mid)">0%</div><div class="stat-lbl">Top Answer %</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-status" style="color:var(--gold)">—</div><div class="stat-lbl">Status</div></div>
+      </div>
+
+      <!-- Bar / Rating result view -->
+      <div id="resp-list-wrap" class="resp-list" style="display:none"></div>
+
+      <!-- Chart canvas -->
+      <div class="chart-wrap" id="chart-wrap" style="display:none">
+        <canvas id="main-chart" role="img" aria-label="Live poll results chart"></canvas>
+      </div>
+
+      <!-- Word cloud -->
+      <div class="wordcloud-area" id="wc-area" style="display:none"></div>
+    </div>
+  </main>
+
+  <!-- RIGHT: QR + feed -->
+  <aside class="right-panel">
+    <div class="rp-section">
+      <div class="rp-label">Participant QR Code</div>
+      <img class="qr-img" id="sidebar-qr" src="" alt="QR Code loading...">
+      <div class="qr-url" id="sidebar-url">Loading...</div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-label">Live Response Feed</div>
+    </div>
+    <div class="response-feed" id="response-feed">
+      <div style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0;">Responses will appear here</div>
+    </div>
+  </aside>
+</div>
+
+<!-- QR MODAL -->
+<div class="modal-bg" id="qr-modal" onclick="hideQR(event)">
+  <div class="modal">
+    <h2>Scan to Join</h2>
+    <p>Participants scan this QR code with their mobile to submit responses</p>
+    <div class="modal-qr"><img id="modal-qr-img" src="" alt="QR Code" style="width:100%;height:100%;object-fit:contain;"></div>
+    <div class="modal-url" id="modal-url"></div>
+    <button class="modal-close" onclick="hideQR()">Close</button>
+  </div>
+</div>
+
+<script>
+const WS_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}?role=facilitator`;
+let ws, chart, selectedQ = null, launchedQ = null, live = false;
+let questions = [], results = {}, totalVotes = 0;
+
+const BAR_COLORS = ['#2E75B6','#E07B39','#2D7D46','#6B21A8','#D4A017','#C0392B','#0D7377','#6B3A2A'];
+const WC_COLORS  = ['#2E75B6','#E07B39','#2D7D46','#6B21A8','#D4A017'];
+
+// ── Connect ───────────────────────────────────────────────────────────────────
+function connect() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    document.getElementById('conn-status').innerHTML = '<div class="live-dot"></div> Connected';
+    document.getElementById('conn-status').style.background = 'rgba(45,125,70,0.25)';
+  };
+
+  ws.onclose = () => {
+    document.getElementById('conn-status').innerHTML = '⚠ Disconnected';
+    document.getElementById('conn-status').style.background = 'rgba(192,57,43,0.25)';
+    setTimeout(connect, 2000);
+  };
+
+  ws.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    handle(msg);
+  };
+}
+
+function send(data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
+
+// ── Message handler ───────────────────────────────────────────────────────────
+function handle(msg) {
+  switch (msg.type) {
+    case 'init':
+      questions = msg.questions || [];
+      renderQList();
+      updateParticipants(msg.participantCount);
+      if (msg.question) {
+        launchedQ = msg.question;
+        selectedQ = msg.question;
+        results = msg.results || {};
+        totalVotes = msg.totalVotes || 0;
+        live = msg.active;
+        updateStage();
+        renderResults();
+      }
+      break;
+    case 'update':
+      results = msg.results;
+      totalVotes = msg.totalVotes;
+      updateParticipants();
+      document.getElementById('nav-votes').textContent = totalVotes;
+      renderResults();
+      addFeedItem(msg);
+      break;
+    case 'question':
+      launchedQ = msg.question;
+      live = true;
+      results = {};
+      totalVotes = 0;
+      document.getElementById('nav-votes').textContent = 0;
+      updateStage();
+      renderResults();
+      break;
+    case 'stopped':
+      live = false;
+      results = msg.results;
+      totalVotes = msg.totalVotes;
+      updateStage();
+      renderResults();
+      break;
+    case 'cleared':
+      launchedQ = null;
+      live = false;
+      results = {};
+      totalVotes = 0;
+      updateStage();
+      renderResults();
+      break;
+  }
+}
+
+// ── Q List ────────────────────────────────────────────────────────────────────
+function renderQList() {
+  const el = document.getElementById('q-list');
+  el.innerHTML = '';
+  questions.forEach(q => {
+    const div = document.createElement('div');
+    div.className = 'q-item' + (selectedQ?.id === q.id ? ' active' : '') + (launchedQ?.id === q.id ? ' launched' : '');
+    div.innerHTML = `<div class="q-session">${q.session}</div><div class="q-text">${q.text}</div><div class="q-type-badge">${q.type === 'mcq' ? 'Multiple Choice' : q.type === 'rating' ? '⭐ Rating' : '☁ Word Cloud'}</div>`;
+    div.onclick = () => selectQ(q);
+    el.appendChild(div);
+  });
+}
+
+function selectQ(q) {
+  selectedQ = q;
+  renderQList();
+  updateStage(true);
+}
+
+// ── Stage ─────────────────────────────────────────────────────────────────────
+function updateStage(justSelected = false) {
+  const q = justSelected ? selectedQ : (launchedQ || selectedQ);
+  if (!q) {
+    document.getElementById('current-session').textContent = 'No question selected';
+    document.getElementById('current-q-text').textContent = 'Select a question from the left panel to get started';
+    document.getElementById('btn-launch').disabled = true;
+    document.getElementById('btn-stop').disabled = true;
+    return;
+  }
+  document.getElementById('current-session').textContent = q.session;
+  document.getElementById('current-q-text').textContent = q.text;
+  const isLaunched = launchedQ?.id === q.id;
+  document.getElementById('btn-launch').disabled = isLaunched && live;
+  document.getElementById('btn-stop').disabled = !live || !isLaunched;
+  document.getElementById('s-status').textContent = live && isLaunched ? 'LIVE' : 'Stopped';
+  document.getElementById('s-status').style.color = live && isLaunched ? 'var(--green)' : 'var(--muted)';
+}
+
+// ── Results ───────────────────────────────────────────────────────────────────
+function renderResults() {
+  const q = launchedQ;
+  const noQ  = document.getElementById('no-q');
+  const statsR = document.getElementById('stats-row');
+  const respW  = document.getElementById('resp-list-wrap');
+  const chartW = document.getElementById('chart-wrap');
+  const wcArea = document.getElementById('wc-area');
+
+  if (!q) {
+    noQ.style.display = 'flex';
+    statsR.style.display = 'none';
+    respW.style.display  = 'none';
+    chartW.style.display = 'none';
+    wcArea.style.display = 'none';
+    if (chart) { chart.destroy(); chart = null; }
+    return;
+  }
+
+  noQ.style.display = 'none';
+  statsR.style.display = 'grid';
+
+  const entries = Object.entries(results);
+  const total = entries.reduce((s,[,v]) => s+v, 0);
+  const top = entries.sort((a,b)=>b[1]-a[1])[0];
+
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-top').textContent = top ? (q.options[+top[0]] || top[0]).split(' ')[0] : '—';
+  document.getElementById('s-pct').textContent = top && total ? Math.round(top[1]/total*100)+'%' : '0%';
+
+  if (q.type === 'wordcloud') {
+    respW.style.display  = 'none';
+    chartW.style.display = 'none';
+    wcArea.style.display = 'flex';
+    renderWordCloud(results);
+    return;
+  }
+
+  // MCQ / Rating — show both bar list + chart
+  respW.style.display  = 'flex';
+  chartW.style.display = 'block';
+  wcArea.style.display = 'none';
+  renderBarList(q, results, total);
+  renderChart(q, results, total);
+}
+
+function renderBarList(q, res, total) {
+  const wrap = document.getElementById('resp-list-wrap');
+  wrap.innerHTML = '';
+  const opts = q.type === 'wordcloud' ? Object.keys(res) : q.options;
+  opts.forEach((opt, i) => {
+    const count = res[String(i)] || 0;
+    const pct   = total ? Math.round(count/total*100) : 0;
+    const color = BAR_COLORS[i % BAR_COLORS.length];
+    const div = document.createElement('div');
+    div.className = 'resp-row';
+    div.innerHTML = `
+      <div class="resp-label-row">
+        <span class="resp-label">${opt}</span>
+        <span><span class="resp-count">${count}</span> <span class="resp-pct">${pct}%</span></span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>`;
+    wrap.appendChild(div);
+  });
+}
+
+function renderChart(q, res, total) {
+  const ctx = document.getElementById('main-chart').getContext('2d');
+  const labels = q.options;
+  const data   = q.options.map((_, i) => res[String(i)] || 0);
+
+  if (chart) chart.destroy();
+
+  const type = q.chart === 'pie' ? 'doughnut' : 'bar';
+
+  chart = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: BAR_COLORS.slice(0, labels.length),
+        borderRadius: type === 'bar' ? 6 : 0,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: type === 'doughnut', position: 'right', labels: { color: '#E8EEF4', font: { size: 11 }, padding: 12, boxWidth: 14, boxHeight: 14 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y ?? ctx.parsed;
+              const t = ctx.dataset.data.reduce((s,x)=>s+x,0);
+              const p = t ? Math.round(v/t*100) : 0;
+              return ` ${v} votes (${p}%)`;
+            }
+          }
+        }
+      },
+      scales: type === 'bar' ? {
+        x: { ticks: { color: '#9EB4CC', font: { size: 11 }, maxRotation: 25 }, grid: { display: false } },
+        y: { ticks: { color: '#9EB4CC', precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true },
+      } : {},
+    }
+  });
+}
+
+function renderWordCloud(res) {
+  const area = document.getElementById('wc-area');
+  area.innerHTML = '';
+  const entries = Object.entries(res).sort((a,b)=>b[1]-a[1]);
+  const max = entries[0]?.[1] || 1;
+  entries.forEach(([word, count], i) => {
+    const size = Math.max(14, Math.min(52, 14 + (count/max)*38));
+    const opacity = 0.5 + (count/max)*0.5;
+    const bg = WC_COLORS[i % WC_COLORS.length];
+    const span = document.createElement('span');
+    span.className = 'wc-word';
+    span.textContent = word;
+    span.style.cssText = `font-size:${size}px;opacity:${opacity};background:${bg}22;color:${bg};border:1px solid ${bg}55;`;
+    area.appendChild(span);
+  });
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+function launchQuestion() {
+  if (!selectedQ) return;
+  send({ type: 'launch_question', questionId: selectedQ.id });
+  launchedQ = selectedQ;
+  live = true;
+  results = {};
+  totalVotes = 0;
+  renderQList();
+  updateStage();
+  renderResults();
+}
+
+function stopQuestion() {
+  send({ type: 'stop_question' });
+  live = false;
+  updateStage();
+}
+
+function clearQuestion() {
+  send({ type: 'clear' });
+  launchedQ = null;
+  live = false;
+  results = {};
+  totalVotes = 0;
+  renderQList();
+  updateStage();
+  renderResults();
+}
+
+function updateParticipants(count) {
+  if (count !== undefined) document.getElementById('nav-participants').textContent = count;
+}
+
+// ── Response feed ─────────────────────────────────────────────────────────────
+let feedCount = 0;
+function addFeedItem(msg) {
+  const feed = document.getElementById('response-feed');
+  if (feedCount === 0) feed.innerHTML = '';
+  feedCount++;
+  const q = launchedQ;
+  const entries = Object.entries(msg.results || {}).sort((a,b)=>b[1]-a[1]);
+  const topKey = entries[0]?.[0];
+  const topLabel = q && q.options[+topKey] ? q.options[+topKey] : topKey || '?';
+  const item = document.createElement('div');
+  item.className = 'feed-item';
+  item.innerHTML = `<div>Response #${msg.totalVotes}</div><div class="feed-time">Leading: <strong style="color:var(--accent)">${topLabel}</strong> (${entries[0]?.[1] || 0} votes)</div>`;
+  feed.insertBefore(item, feed.firstChild);
+  if (feed.children.length > 20) feed.removeChild(feed.lastChild);
+}
+
+// ── QR Code ───────────────────────────────────────────────────────────────────
+function loadQR() {
+  const participantUrl = `${location.protocol}//${location.host}`;
+  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=1B3A6B&bgcolor=FFFFFF&data=${encodeURIComponent(participantUrl)}`;
+  document.getElementById('sidebar-qr').src = qrApiUrl;
+  document.getElementById('sidebar-url').textContent = participantUrl;
+  document.getElementById('modal-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&color=1B3A6B&bgcolor=FFFFFF&data=${encodeURIComponent(participantUrl)}`;
+  document.getElementById('modal-url').textContent = participantUrl;
+}
+
+function showQR() { document.getElementById('qr-modal').classList.add('show'); }
+function hideQR(e) {
+  if (!e || e.target.id === 'qr-modal' || e.target.className === 'modal-close') {
+    document.getElementById('qr-modal').classList.remove('show');
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+connect();
+loadQR();
+</script>
+</body>
+</html>

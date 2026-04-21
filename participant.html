@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Live Poll — AI Workshop | Shreeyam MDP</title>
+<style>
+:root {
+  --navy:   #1B3A6B;
+  --mid:    #2E75B6;
+  --accent: #E07B39;
+  --green:  #2D7D46;
+  --light:  #D6E4F0;
+  --bg:     #0F1B2D;
+  --card:   #162032;
+  --border: rgba(255,255,255,0.1);
+  --text:   #E8EEF4;
+  --muted:  rgba(232,238,244,0.55);
+  --font:   'Segoe UI', system-ui, sans-serif;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); }
+body { display: flex; flex-direction: column; min-height: 100vh; max-width: 480px; margin: 0 auto; }
+
+/* HEADER */
+.hdr { background: var(--navy); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; border-bottom: 3px solid var(--accent); }
+.hdr-logo { font-size: 16px; font-weight: 800; color: #fff; }
+.hdr-logo span { color: var(--accent); }
+.hdr-badge { background: rgba(255,255,255,0.1); border-radius: 20px; padding: 4px 12px; font-size: 11px; color: var(--light); display: flex; align-items: center; gap: 5px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #4CAF50; animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* MAIN */
+.main { flex: 1; display: flex; flex-direction: column; padding: 20px 16px; }
+
+/* WAITING */
+.waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center; gap: 16px; animation: fadeIn 0.5s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.waiting-icon { font-size: 60px; }
+.waiting-title { font-size: 20px; font-weight: 700; color: #fff; }
+.waiting-sub { font-size: 14px; color: var(--muted); line-height: 1.6; max-width: 280px; }
+.pulse-ring { width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--mid); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:0.6} 50%{transform:scale(1.1);opacity:1} }
+
+/* QUESTION CARD */
+.q-card { background: var(--card); border-radius: 16px; padding: 22px 18px; border: 1px solid var(--border); margin-bottom: 16px; animation: slideUp 0.4s cubic-bezier(0.34,1.3,0.64,1); }
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+.q-session { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+.q-text { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.4; }
+.q-type-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+/* OPTIONS */
+.options { display: flex; flex-direction: column; gap: 10px; }
+.opt-btn {
+  width: 100%;
+  background: rgba(255,255,255,0.05);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 15px;
+  color: var(--text);
+  font-family: var(--font);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.18s;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  -webkit-appearance: none;
+}
+.opt-btn:active { transform: scale(0.98); background: rgba(46,117,182,0.2); }
+.opt-btn.selected { background: rgba(46,117,182,0.25); border-color: var(--mid); color: #fff; }
+.opt-btn.correct { background: rgba(45,125,70,0.25); border-color: var(--green); }
+.opt-letter { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.opt-btn.selected .opt-letter { background: var(--mid); }
+
+/* TEXT INPUT (word cloud) */
+.wc-input-wrap { display: flex; flex-direction: column; gap: 12px; }
+.wc-input { background: rgba(255,255,255,0.05); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 18px; font-size: 20px; font-weight: 700; color: #fff; font-family: var(--font); text-align: center; width: 100%; -webkit-appearance: none; letter-spacing: 0.04em; }
+.wc-input:focus { outline: none; border-color: var(--mid); background: rgba(46,117,182,0.1); }
+.wc-input::placeholder { color: var(--muted); font-weight: 400; font-size: 15px; }
+.wc-hint { font-size: 12px; color: var(--muted); text-align: center; }
+
+/* SUBMIT BTN */
+.submit-btn { width: 100%; background: var(--accent); border: none; border-radius: 12px; padding: 16px; font-size: 17px; font-weight: 700; color: #fff; font-family: var(--font); cursor: pointer; margin-top: 12px; transition: all 0.18s; -webkit-appearance: none; }
+.submit-btn:active { transform: scale(0.98); opacity: 0.9; }
+.submit-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* CONFIRMED */
+.confirmed { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center; gap: 14px; animation: fadeIn 0.4s ease; }
+.check-circle { width: 80px; height: 80px; border-radius: 50%; background: rgba(45,125,70,0.2); border: 3px solid var(--green); display: flex; align-items: center; justify-content: center; font-size: 36px; }
+.confirmed-title { font-size: 22px; font-weight: 700; color: #fff; }
+.confirmed-sub { font-size: 14px; color: var(--muted); line-height: 1.6; }
+.your-answer { background: rgba(46,117,182,0.15); border: 1px solid rgba(46,117,182,0.3); border-radius: 10px; padding: 10px 20px; font-size: 15px; color: var(--light); font-weight: 600; }
+
+/* STOPPED */
+.stopped-banner { background: rgba(192,57,43,0.15); border: 1px solid rgba(192,57,43,0.3); border-radius: 10px; padding: 10px 16px; font-size: 13px; color: #f0a0a0; text-align: center; margin-bottom: 12px; }
+
+/* FOOTER */
+.footer { padding: 12px 16px; text-align: center; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); flex-shrink: 0; }
+
+/* Connection status */
+.conn-bar { background: rgba(192,57,43,0.2); border-bottom: 1px solid rgba(192,57,43,0.3); padding: 6px 16px; text-align: center; font-size: 11px; color: #f0a0a0; display: none; }
+.conn-bar.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="conn-bar" id="conn-bar">Reconnecting to server...</div>
+
+<header class="hdr">
+  <div class="hdr-logo">Shreeyam <span>Live Poll</span></div>
+  <div class="hdr-badge"><div class="live-dot"></div> AI Workshop</div>
+</header>
+
+<main class="main" id="main">
+  <!-- Waiting state -->
+  <div class="waiting" id="screen-waiting">
+    <div class="pulse-ring"></div>
+    <div class="waiting-icon">📡</div>
+    <div class="waiting-title">Waiting for question...</div>
+    <div class="waiting-sub">The facilitator will launch a question shortly. Your response will appear live on the main screen.</div>
+  </div>
+</main>
+
+<footer class="footer">MDP: AI for Workplace Productivity | TMIMS, Adipur | Dr. Sagar S. Tanna</footer>
+
+<script>
+const WS_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+let ws, myPid, answered = false, currentQ = null;
+
+function connect() {
+  ws = new WebSocket(WS_URL);
+  ws.onopen  = () => { document.getElementById('conn-bar').classList.remove('show'); };
+  ws.onclose = () => { document.getElementById('conn-bar').classList.add('show'); setTimeout(connect, 2000); };
+  ws.onmessage = ev => handle(JSON.parse(ev.data));
+}
+
+function send(data) { if (ws.readyState === 1) ws.send(JSON.stringify(data)); }
+
+function handle(msg) {
+  switch(msg.type) {
+    case 'init':
+      myPid = msg.pid;
+      if (msg.question && msg.active) showQuestion(msg.question);
+      else showWaiting();
+      break;
+    case 'question':
+      answered = false;
+      currentQ = msg.question;
+      showQuestion(msg.question);
+      break;
+    case 'confirmed':
+      showConfirmed(msg.value);
+      break;
+    case 'stopped':
+      if (!answered) showStopped();
+      break;
+    case 'cleared':
+      answered = false;
+      currentQ = null;
+      showWaiting();
+      break;
+  }
+}
+
+// ── Screens ───────────────────────────────────────────────────────────────────
+function showWaiting() {
+  document.getElementById('main').innerHTML = `
+    <div class="waiting" id="screen-waiting">
+      <div class="pulse-ring"></div>
+      <div style="font-size:60px">📡</div>
+      <div class="waiting-title">Waiting for question...</div>
+      <div class="waiting-sub">The facilitator will launch a question shortly. Your response will appear live on the main screen.</div>
+    </div>`;
+}
+
+function showQuestion(q) {
+  currentQ = q;
+  let content = '';
+
+  if (q.type === 'wordcloud') {
+    content = `
+      <div class="wc-input-wrap">
+        <input class="wc-input" id="wc-input" type="text" placeholder="Type your one word here..." maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="wc-hint">Type a single word — no spaces</div>
+      </div>`;
+  } else {
+    const letters = 'ABCDEFGHIJKLMNOP';
+    content = `<div class="options">` + q.options.map((opt, i) => `
+      <button class="opt-btn" onclick="selectOption(this, ${i})" data-idx="${i}">
+        <span class="opt-letter">${letters[i]}</span>${opt}
+      </button>`).join('') + `</div>`;
+  }
+
+  document.getElementById('main').innerHTML = `
+    <div class="q-card">
+      <div class="q-session">${q.session}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="q-type-hint">${q.type === 'wordcloud' ? 'Type your one-word response below' : q.type === 'rating' ? 'Select your rating' : 'Choose one answer'}</div>
+    </div>
+    ${content}
+    <button class="submit-btn" id="submit-btn" onclick="submitAnswer()" ${q.type !== 'wordcloud' ? 'disabled' : ''}>Submit Response</button>`;
+
+  if (q.type === 'wordcloud') {
+    const inp = document.getElementById('wc-input');
+    inp.addEventListener('input', () => {
+      const val = inp.value.trim().replace(/\s+/g,'');
+      inp.value = val;
+      document.getElementById('submit-btn').disabled = val.length < 1;
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !document.getElementById('submit-btn').disabled) submitAnswer(); });
+    inp.focus();
+  }
+}
+
+function selectOption(btn, idx) {
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('submit-btn').disabled = false;
+}
+
+function submitAnswer() {
+  const q = currentQ;
+  if (!q) return;
+  let value;
+  if (q.type === 'wordcloud') {
+    const inp = document.getElementById('wc-input');
+    value = inp.value.trim().toLowerCase();
+    if (!value) return;
+  } else {
+    const sel = document.querySelector('.opt-btn.selected');
+    if (!sel) return;
+    value = sel.dataset.idx;
+  }
+  send({ type: 'response', value });
+  document.getElementById('submit-btn').disabled = true;
+  document.getElementById('submit-btn').textContent = 'Submitting...';
+  answered = true;
+}
+
+function showConfirmed(value) {
+  const q = currentQ;
+  const label = q?.type === 'wordcloud' ? value : (q?.options[+value] || value);
+  document.getElementById('main').innerHTML = `
+    <div class="confirmed">
+      <div class="check-circle">✓</div>
+      <div class="confirmed-title">Response submitted!</div>
+      <div class="confirmed-sub">Your answer has been recorded and is showing live on the facilitator screen.</div>
+      <div class="your-answer">Your answer: <strong>${label}</strong></div>
+      <div class="confirmed-sub">Watch the main screen for live results!</div>
+    </div>`;
+}
+
+function showStopped() {
+  document.getElementById('main').innerHTML = `
+    <div class="confirmed">
+      <div style="font-size:48px">⏱</div>
+      <div class="confirmed-title">Question closed</div>
+      <div class="confirmed-sub">This question has been stopped by the facilitator. Wait for the next question.</div>
+    </div>`;
+}
+
+connect();
+</script>
+</body>
+</html>
